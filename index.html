@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apple Catcher Pro – Cloud Leaderboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-slate-900 text-white">
+
+<!-- GAME UI -->
+<div class="text-center p-4">
+  <h1 class="text-3xl font-bold text-cyan-400">🍎 Apple Catcher Pro</h1>
+  <p class="text-sm text-gray-400">WiseRobotics Edition</p>
+</div>
+
+<div class="flex justify-center gap-6 my-4">
+  <div>Score: <span id="score">0</span></div>
+  <div>Lives: <span id="lives">3</span></div>
+</div>
+
+<canvas id="gameCanvas" class="mx-auto block bg-black"></canvas>
+
+<!-- GAME OVER -->
+<div id="gameOver" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center">
+  <div class="bg-slate-800 p-6 rounded-xl w-80 text-center">
+    <h2 class="text-2xl mb-2">Game Over</h2>
+    <p class="text-lg mb-3">Final Score: <span id="finalScore"></span></p>
+    <input id="playerName" class="w-full p-2 mb-3 text-black rounded"
+           placeholder="Enter your name">
+    <button onclick="saveScore()" class="w-full bg-cyan-500 p-2 rounded">
+      Submit Score
+    </button>
+  </div>
+</div>
+
+<!-- LEADERBOARD -->
+<div class="max-w-md mx-auto mt-8">
+  <h2 class="text-xl text-center mb-3 text-yellow-400">🏆 Global Leaderboard</h2>
+  <ul id="leaderboard" class="space-y-2 text-sm"></ul>
+</div>
+
+<!-- FIREBASE + GAME LOGIC -->
+<script type="module">
+/* ================= FIREBASE ================= */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  query,
+  orderBy,
+  limit,
+  getDocs,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+/* 🔴 REPLACE WITH YOUR OWN CONFIG 🔴 */
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyBi1n1pSe2fRxG86_L9DODZDIKOLqaDOxc",
+  authDomain: "game-leaderboard-be543.firebaseapp.com",
+  projectId: "game-leaderboard-be543",
+  storageBucket: "game-leaderboard-be543.firebasestorage.app",
+  messagingSenderId: "950447884076",
+  appId: "1:950447884076:web:234e6c4b8678839b4f0e89"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const scoresRef = collection(db, "leaderboard");
+
+/* ================= GAME ================= */
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+canvas.width = 360;
+canvas.height = 500;
+
+let score = 0;
+let lives = 5;
+let gameRunning = true;
+
+document.getElementById("score").innerText = score;
+document.getElementById("lives").innerText = lives;
+
+function gameLoop() {
+  if (!gameRunning) return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  score++;
+  document.getElementById("score").innerText = score;
+
+  if (score % 200 === 0) {
+    lives--;
+    document.getElementById("lives").innerText = lives;
+    if (lives <= 0) endGame();
+  }
+
+  requestAnimationFrame(gameLoop);
+}
+gameLoop();
+
+function endGame() {
+  gameRunning = false;
+  document.getElementById("finalScore").innerText = score;
+  document.getElementById("gameOver").classList.remove("hidden");
+}
+
+/* ================= LEADERBOARD ================= */
+async function saveScore() {
+  const name = document.getElementById("playerName").value.trim();
+  if (!name) return alert("Enter your name");
+
+  await addDoc(scoresRef, {
+    player: name,
+    score: score,
+    createdAt: serverTimestamp()
+  });
+
+  document.getElementById("gameOver").classList.add("hidden");
+  loadLeaderboard();
+}
+
+async function loadLeaderboard() {
+  const q = query(scoresRef, orderBy("score", "desc"), limit(10));
+  const snap = await getDocs(q);
+  const list = document.getElementById("leaderboard");
+  list.innerHTML = "";
+
+  snap.forEach((doc, i) => {
+    const d = doc.data();
+    list.innerHTML += `
+      <li class="flex justify-between bg-slate-800 px-3 py-2 rounded">
+        <span>${i+1}. ${d.player}</span>
+        <span class="text-yellow-400">${d.score}</span>
+      </li>`;
+  });
+}
+
+loadLeaderboard();
+</script>
+
+</body>
+</html>
